@@ -8,6 +8,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/servidor.dir/src/Plano.cpp.o.d"
   "CMakeFiles/servidor.dir/src/Raqueta.cpp.o"
   "CMakeFiles/servidor.dir/src/Raqueta.cpp.o.d"
+  "CMakeFiles/servidor.dir/src/Socket.cpp.o"
+  "CMakeFiles/servidor.dir/src/Socket.cpp.o.d"
   "CMakeFiles/servidor.dir/src/Vector2D.cpp.o"
   "CMakeFiles/servidor.dir/src/Vector2D.cpp.o.d"
   "CMakeFiles/servidor.dir/src/servidor.cpp.o"

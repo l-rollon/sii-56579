@@ -1,4 +1,3 @@
-
 #include "MundoServidor.h"
 #include "glut.h"
 
@@ -11,36 +10,41 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <iostream>
 
-#define FIFO_COORDS "/tmp/fifo_coords"
-#define FIFO_TECLAS "/tmp/fifo_teclas"
 #define FIFO_LOGGER "/tmp/tuberia"
+#define IP_SERVIDOR "127.0.0.1"
+#define PUERTO_SERVIDOR 5000
 
-static void* hilo_comandos(void* d)
+struct DatosHiloJugador {
+    MundoServidor* mundo;
+    int indice;
+};
+
+static void* hilo_conexiones(void* d)
 {
     MundoServidor* p = (MundoServidor*)d;
-    p->RecibeComandosJugador();
+    p->GestionaConexiones();
+    return nullptr;
+}
+
+static void* hilo_comandos_jugador(void* d)
+{
+    DatosHiloJugador* args = (DatosHiloJugador*)d;
+    args->mundo->RecibeComandosJugador(args->indice);
+    delete args;
     return nullptr;
 }
 
 MundoServidor::MundoServidor()
 {
     fifo_logger_fd = -1;
-    fifo_coords_fd = -1;
-    fifo_teclas_fd = -1;
     Init();
 }
 
 MundoServidor::~MundoServidor()
 {
     if (fifo_logger_fd >= 0) close(fifo_logger_fd);
-    if (fifo_coords_fd >= 0) {
-        close(fifo_coords_fd);
-        unlink(FIFO_COORDS);
-    }
-    if (fifo_teclas_fd >= 0) {
-        close(fifo_teclas_fd);
-    }
 }
 
 void MundoServidor::InitGL()
@@ -121,35 +125,50 @@ void MundoServidor::OnDraw()
     glutSwapBuffers();
 }
 
-void MundoServidor::RecibeComandosJugador()
+void MundoServidor::GestionaConexiones()
 {
-    if (mkfifo(FIFO_TECLAS, 0666) == -1 && errno != EEXIST) {
-        perror("Servidor: error creando FIFO_TECLAS");
-    }
+    while (true) {
+        Socket nuevo_cliente = servidor.Accept();
 
-    fifo_teclas_fd = open(FIFO_TECLAS, O_RDONLY);
-    if (fifo_teclas_fd < 0) {
-        perror("Servidor: error abriendo FIFO_TECLAS");
-        return;
-    }
+        char buf_nombre[128];
+        memset(buf_nombre, 0, sizeof(buf_nombre));
+        int bytes = nuevo_cliente.Receive(buf_nombre, sizeof(buf_nombre) - 1);
+        std::string nombre_str = (bytes > 0) ? std::string(buf_nombre) : std::string("SinNombre");
 
-    while (1) {
-        usleep(10);
-        char cad[100];
-        ssize_t n = read(fifo_teclas_fd, cad, sizeof(cad) - 1);
+        int indice_actual = (int)conexiones.size();
+        conexiones.push_back(nuevo_cliente);
+        nombres.push_back(nombre_str);
+
+        std::cout << "Cliente conectado [" << indice_actual << "]: " << nombre_str << std::endl;
+
+        DatosHiloJugador* args = new DatosHiloJugador{this, indice_actual};
+        pthread_t th_jugador;
+        if (pthread_create(&th_jugador, nullptr, hilo_comandos_jugador, args) != 0) {
+            perror("Servidor: error al crear hilo de comandos del jugador");
+            delete args;
+        }
+    }
+}
+
+void MundoServidor::RecibeComandosJugador(int indice)
+{
+    while (true) {
+        char cad[64];
+        memset(cad, 0, sizeof(cad));
+        int n = conexiones[indice].Receive(cad, sizeof(cad) - 1);
         if (n > 0) {
-            cad[n] = '\0';
-            unsigned char key = 0;
-            if (sscanf(cad, "%c", &key) == 1) {
+            unsigned char key = (unsigned char)cad[0];
+            if (indice == 0) {
                 if (key == 's') jugador1.velocidad.y = -4;
                 else if (key == 'w') jugador1.velocidad.y = 4;
-                else if (key == 'l') jugador2.velocidad.y = -4;
+                else if (key == ' ') jugador1.velocidad.y = 0;
+            } else if (indice == 1) {
+                if (key == 'l') jugador2.velocidad.y = -4;
                 else if (key == 'o') jugador2.velocidad.y = 4;
-                else if (key == ' ') {
-                    jugador1.velocidad.y = 0;
-                    jugador2.velocidad.y = 0;
-                }
+                else if (key == ' ') jugador2.velocidad.y = 0;
             }
+        } else {
+            break;
         }
     }
 }
@@ -167,12 +186,12 @@ void MundoServidor::OnTimer(int value)
     }
 
     if (jugador1.Rebota(esfera)) {
-       if (esfera.velocidad.x < 0) esfera.velocidad.x = -esfera.velocidad.x;
+        if (esfera.velocidad.x < 0) esfera.velocidad.x = -esfera.velocidad.x;
         esfera.centro.x = jugador1.x1 + esfera.radio + 0.05f;
     }
 
     if (jugador2.Rebota(esfera)) {
-       if (esfera.velocidad.x > 0) esfera.velocidad.x = -esfera.velocidad.x;
+        if (esfera.velocidad.x > 0) esfera.velocidad.x = -esfera.velocidad.x;
         esfera.centro.x = jugador2.x1 - esfera.radio - 0.05f;
     }
 
@@ -209,25 +228,21 @@ void MundoServidor::OnTimer(int value)
             char mensaje_fin[256];
             sprintf(mensaje_fin, "Fin de la partida\n");
             write(fifo_logger_fd, mensaje_fin, strlen(mensaje_fin));
+            close(fifo_logger_fd);
         }
-        if (fifo_logger_fd >= 0) close(fifo_logger_fd);
-        if (fifo_coords_fd >= 0) {
-            close(fifo_coords_fd);
-            unlink(FIFO_COORDS);
-        }
-        if (fifo_teclas_fd >= 0) close(fifo_teclas_fd);
         exit(0);
     }
 
-    if (fifo_coords_fd >= 0) {
-        char cad[256];
-        sprintf(cad, "%f %f %f %f %f %f %f %f %f %f\n",
-                esfera.centro.x, esfera.centro.y,
-                jugador1.x1, jugador1.y1, jugador1.x2, jugador1.y2,
-                jugador2.x1, jugador2.y1, jugador2.x2, jugador2.y2);
-        write(fifo_coords_fd, cad, strlen(cad));
+    char cad[256];
+    sprintf(cad, "%f %f %f %f %f %f %f %f %f %f\n",
+            esfera.centro.x, esfera.centro.y,
+            jugador1.x1, jugador1.y1, jugador1.x2, jugador1.y2,
+            jugador2.x1, jugador2.y1, jugador2.x2, jugador2.y2);
+
+    int len = (int)strlen(cad);
+    for (size_t i = 0; i < conexiones.size(); i++) {
+        conexiones[i].Send(cad, len);
     }
-   
 }
 
 void MundoServidor::Init()
@@ -265,18 +280,13 @@ void MundoServidor::Init()
         perror("Servidor: error al abrir FIFO_LOGGER en modo escritura");
     }
 
-    unlink(FIFO_COORDS);
-    if (mkfifo(FIFO_COORDS, 0666) < 0) {
-        perror("Servidor: error al crear FIFO_COORDS");
-    }
-    fifo_coords_fd = open(FIFO_COORDS, O_WRONLY);
-    if (fifo_coords_fd == -1) {
-        perror("Servidor: error al abrir FIFO_COORDS en modo escritura");
+    char ip_srv[64];
+    snprintf(ip_srv, sizeof(ip_srv), "%s", IP_SERVIDOR);
+    if (servidor.InitServer(ip_srv, PUERTO_SERVIDOR) < 0) {
+        std::cerr << "Servidor: error al iniciar socket en " << ip_srv << ":" << PUERTO_SERVIDOR << std::endl;
     }
 
-    if (pthread_create(&thid1, NULL, hilo_comandos, this) != 0) {
-        perror("Servidor: error al crear hilo de comandos");
+    if (pthread_create(&thid_conexiones, nullptr, hilo_conexiones, this) != 0) {
+        perror("Servidor: error al crear hilo de conexiones");
     }
 }
-
-

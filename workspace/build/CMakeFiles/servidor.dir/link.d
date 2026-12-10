@@ -8,6 +8,7 @@ servidor: \
   CMakeFiles/servidor.dir/src/Plano.cpp.o \
   CMakeFiles/servidor.dir/src/Raqueta.cpp.o \
   CMakeFiles/servidor.dir/src/Vector2D.cpp.o \
+  CMakeFiles/servidor.dir/src/Socket.cpp.o \
   /usr/lib/gcc/x86_64-linux-gnu/15/../../../x86_64-linux-gnu/libglut.so \
   /usr/lib/gcc/x86_64-linux-gnu/15/../../../x86_64-linux-gnu/libGL.so \
   /usr/lib/gcc/x86_64-linux-gnu/15/../../../x86_64-linux-gnu/libGLU.so \
@@ -68,6 +69,8 @@ CMakeFiles/servidor.dir/src/Plano.cpp.o:
 CMakeFiles/servidor.dir/src/Raqueta.cpp.o:
 
 CMakeFiles/servidor.dir/src/Vector2D.cpp.o:
+
+CMakeFiles/servidor.dir/src/Socket.cpp.o:
 
 /usr/lib/gcc/x86_64-linux-gnu/15/../../../x86_64-linux-gnu/libglut.so:
 

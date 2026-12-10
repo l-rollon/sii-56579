@@ -10,14 +10,14 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
+#include <iostream>
+#include <string>
 
-#define FIFO_COORDS "/tmp/fifo_coords"
-#define FIFO_TECLAS "/tmp/fifo_teclas"
+#define IP_SERVIDOR "127.0.0.1"
+#define PUERTO_SERVIDOR 5000
 
 MundoCliente::MundoCliente()
 {
-    fifo_coords_fd = -1;
-    fifo_teclas_fd = -1;
     shm_fd = -1;
     datos = nullptr;
     Init();
@@ -25,13 +25,6 @@ MundoCliente::MundoCliente()
 
 MundoCliente::~MundoCliente()
 {
-    if (fifo_coords_fd >= 0) {
-        close(fifo_coords_fd);
-    }
-    if (fifo_teclas_fd >= 0) {
-        close(fifo_teclas_fd);
-        unlink(FIFO_TECLAS);
-    }
     if (datos != nullptr && datos != MAP_FAILED) {
         munmap(datos, sizeof(DatosMemCompartida));
     }
@@ -120,16 +113,14 @@ void MundoCliente::OnDraw()
 
 void MundoCliente::OnTimer(int value)
 {
-    if (fifo_coords_fd >= 0) {
-        char cad[256];
-        ssize_t n = read(fifo_coords_fd, cad, sizeof(cad) - 1);
-        if (n > 0) {
-            cad[n] = '\0';
-            sscanf(cad, "%f %f %f %f %f %f %f %f %f %f",
-                   &esfera.centro.x, &esfera.centro.y,
-                   &jugador1.x1, &jugador1.y1, &jugador1.x2, &jugador1.y2,
-                   &jugador2.x1, &jugador2.y1, &jugador2.x2, &jugador2.y2);
-        }
+    char cad[256];
+    memset(cad, 0, sizeof(cad));
+    int n = sock_servidor.Receive(cad, sizeof(cad) - 1);
+    if (n > 0) {
+        sscanf(cad, "%f %f %f %f %f %f %f %f %f %f",
+               &esfera.centro.x, &esfera.centro.y,
+               &jugador1.x1, &jugador1.y1, &jugador1.x2, &jugador1.y2,
+               &jugador2.x1, &jugador2.y1, &jugador2.x2, &jugador2.y2);
     }
 
     if (datos != nullptr && datos != MAP_FAILED) {
@@ -142,16 +133,12 @@ void MundoCliente::OnTimer(int value)
             OnKeyboardDown('s', 0, 0);
         }
     }
-    
 }
 
 void MundoCliente::OnKeyboardDown(unsigned char key, int x, int y)
 {
-    if (fifo_teclas_fd >= 0) {
-        char cad[16];
-        sprintf(cad, "%c\n", key);
-        write(fifo_teclas_fd, cad, strlen(cad));
-    }
+    char cad[2] = {(char)key, '\0'};
+    sock_servidor.Send(cad, 1);
 }
 
 void MundoCliente::Init()
@@ -184,19 +171,18 @@ void MundoCliente::Init()
     puntos1 = 0;
     puntos2 = 0;
 
-    fifo_coords_fd = open(FIFO_COORDS, O_RDONLY);
-    if (fifo_coords_fd == -1) {
-        perror("Cliente: error al abrir FIFO_COORDS en modo lectura");
-    }
+    std::string nombre;
+    std::cout << "Introduce tu nombre de jugador: ";
+    std::getline(std::cin, nombre);
+    if (nombre.empty()) nombre = "Jugador";
 
-    unlink(FIFO_TECLAS);
-    if (mkfifo(FIFO_TECLAS, 0666) < 0) {
-        perror("Cliente: error al crear FIFO_TECLAS");
-    }
-    fifo_teclas_fd = open(FIFO_TECLAS, O_WRONLY);
-    if (fifo_teclas_fd == -1) {
-        perror("Cliente: error al abrir FIFO_TECLAS en modo escritura");
-    }
+    char ip_srv[64];
+    snprintf(ip_srv, sizeof(ip_srv), "%s", IP_SERVIDOR);
+    sock_servidor.Connect(ip_srv, PUERTO_SERVIDOR);
+
+    char buf_nombre[128];
+    snprintf(buf_nombre, sizeof(buf_nombre), "%s", nombre.c_str());
+    sock_servidor.Send(buf_nombre, (int)strlen(buf_nombre) + 1);
 
     shm_unlink("/shm_tenis");
     shm_fd = shm_open("/shm_tenis", O_CREAT | O_RDWR, 0666);
@@ -220,11 +206,3 @@ void MundoCliente::Init()
         datos->accion = 0;
     }
 }
-
-
-
-
-
-
-        
-

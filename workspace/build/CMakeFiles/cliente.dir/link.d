@@ -8,6 +8,7 @@ cliente: \
   CMakeFiles/cliente.dir/src/Plano.cpp.o \
   CMakeFiles/cliente.dir/src/Raqueta.cpp.o \
   CMakeFiles/cliente.dir/src/Vector2D.cpp.o \
+  CMakeFiles/cliente.dir/src/Socket.cpp.o \
   /usr/lib/gcc/x86_64-linux-gnu/15/../../../x86_64-linux-gnu/libglut.so \
   /usr/lib/gcc/x86_64-linux-gnu/15/../../../x86_64-linux-gnu/libGL.so \
   /usr/lib/gcc/x86_64-linux-gnu/15/../../../x86_64-linux-gnu/libGLU.so \
@@ -68,6 +69,8 @@ CMakeFiles/cliente.dir/src/Plano.cpp.o:
 CMakeFiles/cliente.dir/src/Raqueta.cpp.o:
 
 CMakeFiles/cliente.dir/src/Vector2D.cpp.o:
+
+CMakeFiles/cliente.dir/src/Socket.cpp.o:
 
 /usr/lib/gcc/x86_64-linux-gnu/15/../../../x86_64-linux-gnu/libglut.so:
 
